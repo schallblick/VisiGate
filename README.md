@@ -4,6 +4,9 @@
 
 An in-game **Final Fantasy XIV** [Dalamud](https://dalamud.dev/) plugin (API 15 / .NET 10, future-proofed for **8.0 Evercold**) providing a **one-stop checklist of endgame dungeons, trials, raids, and Duty Roulettes**, live questlog objective tracking, prerequisite unlock quest chains with questgiver/NPC teleportation, ConsoleGamesWiki fallback, and high-end iLvl readiness tracking.
 
+> [!NOTE]
+> **AI-Built Project:** This project was conceived, directed, and tested by a human maintainer ([@schallblick](https://github.com/schallblick)), with the source code and documentation primarily written using AI coding agents. See [AI Disclosure](#ai-disclosure) below for details.
+
 ## Features
 
 - **Roulette & Endgame Unlock Checklist**:
@@ -68,6 +71,12 @@ Once in-game testing in `visigate.testing/` is confirmed working:
 ```
 
 Then merge `testing` → `main` and push a version tag (`v1.x.y` for Stable or `v1.x.y-testing.N` for Testing); GitHub Actions automatically builds `latest.zip` + `VisiGate.json` and attaches them to the GitHub Release, which [`schallblick/DalamudPlugins`](https://github.com/schallblick/DalamudPlugins) publishes to `pluginmaster.json`.
+
+## AI Disclosure
+
+- **Direction & Verification (Human):** Product design, feature decisions, in-game FFXIV testing, and final release ownership are handled by [@schallblick](https://github.com/schallblick).
+- **Implementation (AI):** The codebase, unit tests, and documentation were largely generated and iterated on using AI coding agents under human guidance.
+- **Accountability:** This notice is provided for transparency of origin—not as a waiver of responsibility. The maintainer remains accountable for the project and welcomes code reviews, bug reports, issues, and pull requests.
 
 ## License
 
