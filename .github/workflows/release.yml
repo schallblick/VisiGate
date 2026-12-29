@@ -1,0 +1,81 @@
+name: Release VisiGate
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Verify & Publish Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Parse version & channel from tag
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $clean = $tag.TrimStart('v')
+          $isPre = $clean -match '-(testing|alpha|beta|rc)'
+          $numeric = ($clean -split '-')[0]
+          if ($numeric -match '^\d+\.\d+\.\d+$') { $assemblyVer = "$numeric.0" }
+          elseif ($numeric -match '^\d+\.\d+\.\d+\.\d+$') { $assemblyVer = $numeric }
+          else { $assemblyVer = '1.0.0.0' }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "assembly_version=$assemblyVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "is_prerelease=$($isPre.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Run VisiGate.Tests
+        run: dotnet test VisiGate.Tests/VisiGate.Tests.csproj -c Release -p:Platform=x64 --verbosity normal
+
+      - name: Download Dalamud API 15 SDK assemblies
+        shell: pwsh
+        run: |
+          $info = Invoke-RestMethod -Uri 'https://kamori.goats.dev/Dalamud/Release/VersionInfo?track=release'
+          $archive = Join-Path $env:RUNNER_TEMP 'dalamud.archive'
+          $dalamudDir = Join-Path $env:RUNNER_TEMP 'dalamud'
+          New-Item -ItemType Directory -Force -Path $dalamudDir | Out-Null
+          Invoke-WebRequest -Uri $info.downloadUrl -OutFile $archive
+          7z x $archive "-o$dalamudDir" -y | Out-Null
+          "DALAMUD_HOME=$dalamudDir" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build & Package VisiGate (Release|x64)
+        run: dotnet build VisiGate/VisiGate.csproj -c Release -p:Platform=x64 -p:Version=${{ steps.meta.outputs.assembly_version }}
+
+      - name: Verify release package artifacts
+        shell: pwsh
+        run: |
+          $pkgDir = 'VisiGate/bin/x64/Release/VisiGate'
+          foreach ($f in @('latest.zip', 'VisiGate.json')) {
+            $p = Join-Path $pkgDir $f
+            if (-not (Test-Path $p)) { throw "Missing release artifact: $p" }
+          }
+          Get-ChildItem $pkgDir | Select-Object Name, Length
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = '${{ steps.meta.outputs.tag }}'
+          $isPre = '${{ steps.meta.outputs.is_prerelease }}' -eq 'true'
+          $args = @(
+            'release', 'create', $tag,
+            'VisiGate/bin/x64/Release/VisiGate/latest.zip',
+            'VisiGate/bin/x64/Release/VisiGate/VisiGate.json',
+            '--title', "VisiGate $tag",
+            '--generate-notes'
+          )
+          if ($isPre) { $args += '--prerelease' }
+          & gh @args

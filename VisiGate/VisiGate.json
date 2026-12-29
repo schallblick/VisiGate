@@ -1,0 +1,32 @@
+{
+  "Author": "schallblick",
+  "Name": "VisiGate",
+  "InternalName": "VisiGate",
+  "Punchline": "One-stop checklist of FFXIV endgame dungeons, trials, raids, roulettes, unlock chains, and high-end iLvl readiness.",
+  "Description": "VisiGate tracks your unlocked endgame dungeons, trials, raids, and Duty Roulettes (Expert, Level Cap, High-Level, Trials, Normal/Alliance Raids, Mentor) so you never miss optional content. For locked duties, it maps the prerequisite quest chain with one-click questgiver map flag and teleport (standalone or via Lifestream). Pair with VisiBiS to simulate exact gear upgrades needed to meet entry and community-recommended learning item levels.",
+  "ApplicableVersion": "any",
+  "IconUrl": "https://raw.githubusercontent.com/schallblick/VisiGate/main/assets/icon.png",
+  "Tags": [
+    "raid",
+    "trial",
+    "savage",
+    "extreme",
+    "ultimate",
+    "ilevel",
+    "unlock",
+    "quest",
+    "visibis",
+    "utility"
+  ],
+  "CategoryTags": [
+    "utility",
+    "jobs"
+  ],
+  "DalamudApiLevel": 15,
+  "LoadRequiredState": 0,
+  "LoadSync": false,
+  "CanUnloadAsync": false,
+  "LoadPriority": 0,
+  "RepoUrl": "https://github.com/schallblick/VisiGate",
+  "AcceptsFeedback": true
+}

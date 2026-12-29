@@ -1,0 +1,20 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Authors>schallblick</Authors>
+    <Company></Company>
+    <Version>1.0.0.0</Version>
+    <Description>FFXIV endgame Duty &amp; Raid Readiness companion for VisiBiS — shows which Savage raids, Extremes, Ultimates, and Trials your iLvl qualifies for, simulates iLvl after your next VisiBiS upgrades, and maps prerequisite unlock quest chains with one-click teleport and map pins.</Description>
+    <Copyright></Copyright>
+    <PackageProjectUrl>https://github.com/schallblick/VisiGate</PackageProjectUrl>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Platforms>x64</Platforms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+</Project>
