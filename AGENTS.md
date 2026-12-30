@@ -89,3 +89,4 @@ dotnet build VisiGate/VisiGate.csproj -c Release -p:Platform=x64
 - Everything committed is public: no local paths, secrets, personal data or internal notes.
 - PLAN.md and HANDOFF.md are local only. Never commit them.
 - Use repo-relative paths in all files.
+- Use the GitHub noreply address as author and committer on every commit. Check `git config user.email` before committing, and never write a real address into a file, commit or tag.
