@@ -15,7 +15,15 @@ $testingDir = Join-Path $repoRoot 'visigate.testing'
 
 if (-not $SkipTests) {
     Write-Host '==> Running full VisiGate unit test suite (Release x64)...' -ForegroundColor Cyan
-    & dotnet test $testProj -c Release -p:Platform=x64
+    # global.json (which selects the test runner) is only found from inside the repository
+    Push-Location $repoRoot
+    try {
+        & dotnet test --project $testProj -c Release -p:Platform=x64
+    }
+    finally {
+        Pop-Location
+    }
+
     if ($LASTEXITCODE -ne 0) {
         throw "Unit tests failed with exit code $LASTEXITCODE. Aborting staging to visigate.testing."
     }

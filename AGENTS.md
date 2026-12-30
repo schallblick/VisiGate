@@ -21,7 +21,8 @@ VisiGate is a standalone **FFXIV Dalamud API 15 / .NET 10** (`net10.0-windows`, 
 - `VisiGate/Windows/`
   - `MainWindow.cs` — Two-tab ImGui window (*Roulette & Endgame Checklist* and *High-End Readiness & Learning iLvl*) with unlock guide drawer, live questlog banner, `ImGuiListClipper` tables, and memoized filter/sort caches.
   - `ConfigWindow.cs` — Settings, wiki cache controls, and VisiBiS/Lifestream integration status.
-- `VisiGate.Tests/` — xUnit project (`VisiGate.Tests.csproj`) that compiles pure models/calculators/parsers directly via `<Compile Include>` (`DutyModels.cs`, `UpgradeReadinessSimulator.cs`, `LearningIlvlCalculator.cs`, `AetheryteLocator.cs`, `WikiUnlockParser.cs`) so tests run with zero Dalamud/FFXIV runtime dependency.
+- `global.json` — Selects Microsoft.Testing.Platform as the `dotnet test` runner.
+- `VisiGate.Tests/` — xUnit v3 project (`VisiGate.Tests.csproj`) that compiles pure models/calculators/parsers directly via `<Compile Include>` (`DutyModels.cs`, `UpgradeReadinessSimulator.cs`, `LearningIlvlCalculator.cs`, `AetheryteLocator.cs`, `WikiUnlockParser.cs`) so tests run with zero Dalamud/FFXIV runtime dependency.
 - `scripts/` — `stage-testing.ps1` and `promote-release.ps1` for local testing and release staging.
 - `.github/workflows/` — `ci.yml` (test + cloud Dalamud API 15 build on `main`/`testing`) and `release.yml` (test + package + GitHub Release with `latest.zip` and `VisiGate.json` on `v*` tags).
 
@@ -35,8 +36,8 @@ VisiGate is a standalone **FFXIV Dalamud API 15 / .NET 10** (`net10.0-windows`, 
 Prerequisites: .NET 10 SDK and local Dalamud dev hooks at `%APPDATA%\XIVLauncher\addon\Hooks\dev\` (or set `DALAMUD_HOME` in CI).
 
 ```powershell
-# Run pure unit tests (no FFXIV/Dalamud runtime required)
-dotnet test VisiGate.Tests/VisiGate.Tests.csproj -c Release -p:Platform=x64
+# Run pure unit tests from the repository root (no FFXIV/Dalamud runtime required)
+dotnet test --project VisiGate.Tests/VisiGate.Tests.csproj -c Release -p:Platform=x64
 
 # Build plugin only (Release|x64)
 dotnet build VisiGate/VisiGate.csproj -c Release -p:Platform=x64
@@ -65,6 +66,11 @@ dotnet build VisiGate/VisiGate.csproj -c Release -p:Platform=x64
 - **Testability:** Keep pure logic (calculators, simulators, wikitext/JSON parsers, models) free of Dalamud/FFXIVClientStructs references and include them in `VisiGate.Tests/VisiGate.Tests.csproj`.
 - **Commits:** Conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `perf:`, `refactor:`).
 - **Gitignored folders:** Never commit `./visigate.testing/`, `./release/`, `bin/`, `obj/`, or `dist/`.
+
+## Keeping Tools Up to Date
+- Check for outdated, deprecated or vulnerable tools when working on dependencies or workflows, before every release, and whenever a build or CI run shows a deprecation warning. Use `dotnet list <project> package --outdated` (also `--deprecated` and `--vulnerable`) and the latest releases of the GitHub Actions in `.github/workflows/`.
+- Read the release notes and test before keeping an update. After changing the test setup, check that a failing test still fails both `dotnet test` and `stage-testing.ps1`.
+- `Dalamud.NET.Sdk` must match the Dalamud API that is live in the game, not the newest package.
 
 ## Constraints
 - **Strictly read-only automation:** All network I/O, disk cache reads, and Lumina indexing must run off the framework thread. Teleportation, map flagging, and opening wiki URLs must only execute on explicit user click.
