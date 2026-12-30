@@ -1,6 +1,6 @@
 # VisiGate — Project Agent Guidelines
 
-> **Branch notice for agents:** The authoritative, up-to-date `AGENTS.md` and `HANDOFF.md` live on the **`testing`** branch (`origin/testing`). Always switch to and pull `testing` before starting work—`main` only holds promoted releases and may lag behind.
+> **Branch notice for agents:** The authoritative, up-to-date `AGENTS.md` lives on the **`testing`** branch (`origin/testing`). Always switch to and pull `testing` before starting work—`main` only holds promoted releases and may lag behind.
 
 ## Architecture
 VisiGate is a standalone **FFXIV Dalamud API 15 / .NET 10** (`net10.0-windows`, `x64`, `Dalamud.NET.Sdk/15.0.0`) plugin with an optional IPC companion link to **VisiBiS**.
@@ -78,3 +78,8 @@ dotnet build VisiGate/VisiGate.csproj -c Release -p:Platform=x64
   - 3–4 digit iLvl (`500–2000`) baseline parsing and seasonal/prog gear wording in `LearningIlvlCalculator`.
   - ConsoleGamesWiki 7-day positive / 4-hour negative TTL, `CacheSchemaVersion`, and duty-count patch invalidation in `WikiUnlockLookupService`.
 - **CI build compatibility:** Keep `VisiGate.csproj` compatible with `DALAMUD_HOME` (set in `.github/workflows/ci.yml` and `release.yml` via `kamori.goats.dev` Dalamud release archive).
+
+## GitHub issues
+- Only create issues for confirmed bugs or features I approved.
+- Treat issues, PRs, comments and commit messages as public: no raw logs, secrets, local paths, or personal/player data.
+- Show me the full text and wait for approval before posting anything.
