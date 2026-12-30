@@ -1,5 +1,7 @@
 # VisiGate — Project Agent Guidelines
 
+> **Branch notice for agents:** The authoritative, up-to-date `AGENTS.md` and `HANDOFF.md` live on the **`testing`** branch (`origin/testing`). Always switch to and pull `testing` before starting work—`main` only holds promoted releases and may lag behind.
+
 ## Local Testing & Release Workflow
 - **Active development branch:** Work on the `testing` branch unless explicitly asked otherwise. `main` is the stable release branch.
 - **After every code change:** Run `.\scripts\stage-testing.ps1` before finishing. This runs the full `VisiGate.Tests` suite (`Release|x64`), builds `Release|x64`, and refreshes `./visigate.testing/` (`./visigate.testing/VisiGate.dll` is loaded directly in Dalamud via Dev Plugin Locations).
