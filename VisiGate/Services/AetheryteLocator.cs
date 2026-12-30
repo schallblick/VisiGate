@@ -32,4 +32,31 @@ public static class AetheryteLocator
                 : float.PositiveInfinity)
             .ToList();
     }
+
+    /// <summary>
+    /// Aetherytes for a target, best first: those in its own zone by distance or, when the zone has
+    /// none, the one the game assigns to it followed by the others in that Aetheryte's zone.
+    /// </summary>
+    public static (IReadOnlyList<AetherytePoint> Aetherytes, bool OutsideZone) FindForTarget(
+        IReadOnlyDictionary<uint, List<AetherytePoint>> aetherytesByTerritory,
+        uint territoryId,
+        float worldX,
+        float worldZ,
+        uint assignedAetheryteId,
+        uint assignedTerritoryId)
+    {
+        if (aetherytesByTerritory.TryGetValue(territoryId, out var inZone))
+            return (OrderByDistance(inZone, worldX, worldZ), false);
+
+        if (!aetherytesByTerritory.TryGetValue(assignedTerritoryId, out var nearby) ||
+            nearby.Find(a => a.Id == assignedAetheryteId) is not { } assigned)
+        {
+            return ([], false);
+        }
+
+        var others = nearby.Where(a => a.Id != assignedAetheryteId).ToList();
+        return assigned is { WorldX: { } x, WorldZ: { } z }
+            ? ([assigned, .. OrderByDistance(others, x, z)], true)
+            : ([assigned, .. others], true);
+    }
 }

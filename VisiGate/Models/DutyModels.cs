@@ -58,7 +58,8 @@ public enum DutyReadinessStatus
 
 public sealed record AetherytePoint(uint Id, string Name, float? WorldX, float? WorldZ);
 
-/// <param name="AetherytesByDistance">All Aetherytes in the zone, nearest first.</param>
+/// <param name="AetherytesByDistance">Aetherytes in the zone, nearest first, or nearby ones if the zone has none.</param>
+/// <param name="AetherytesOutsideZone">Whether the Aetherytes are in another zone than the target.</param>
 public sealed record QuestLocationInfo(
     uint NpcId,
     string NpcName,
@@ -68,7 +69,8 @@ public sealed record QuestLocationInfo(
     Vector3 WorldPosition,
     float MapX,
     float MapY,
-    IReadOnlyList<AetherytePoint> AetherytesByDistance)
+    IReadOnlyList<AetherytePoint> AetherytesByDistance,
+    bool AetherytesOutsideZone = false)
 {
     public AetherytePoint? NearestAetheryte => AetherytesByDistance.Count > 0 ? AetherytesByDistance[0] : null;
     public string FormattedCoordinates => $"X: {MapX:0.0}, Y: {MapY:0.0}";

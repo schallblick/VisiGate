@@ -90,7 +90,8 @@ public sealed class QuestNavigationService : IDisposable
     }
 
     /// <summary>
-    /// Checks whether teleporting is possible and returns the nearest attuned Aetheryte in the zone.
+    /// Checks whether teleporting is possible and returns the nearest attuned Aetheryte,
+    /// which is in a nearby zone if the target zone has none.
     /// </summary>
     public bool CanTeleportTo(QuestLocationInfo? location, [NotNullWhen(true)] out AetherytePoint? destination, out string reason)
     {
@@ -104,7 +105,7 @@ public sealed class QuestNavigationService : IDisposable
 
         if (location?.NearestAetheryte == null)
         {
-            reason = "No direct Aetheryte in this zone — use Flag on Map.";
+            reason = "No Aetheryte in or near this zone — use Flag on Map.";
             return false;
         }
 
@@ -131,7 +132,7 @@ public sealed class QuestNavigationService : IDisposable
             }
         }
 
-        reason = location.AetherytesByDistance.Count == 1
+        reason = location.AetherytesByDistance.Count == 1 || location.AetherytesOutsideZone
             ? $"Aetheryte '{location.NearestAetheryte.Name}' is not attuned on this character."
             : $"No Aetheryte in {location.ZoneName} is attuned on this character (nearest: '{location.NearestAetheryte.Name}').";
         return false;

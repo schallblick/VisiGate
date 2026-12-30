@@ -12,8 +12,8 @@ VisiGate is a standalone **FFXIV Dalamud API 15 / .NET 10** (`net10.0-windows`, 
 - `VisiGate/Services/`
   - `DutyCatalogService.cs` — Background Lumina indexer for PvE duties (`ContentFinderCondition`, `InstanceContent`), unlock quests (`Quest.InstanceContentUnlock` + scored `Quest.QuestParams`), `CustomTalk` unlock NPCs (`ENpcBase` + `ENpcResident` + `Level`), tier/counterpart inheritance, name-to-quest-chain resolution, and lazy per-quest live objective/TODO lookup (`quest/<folder>/<Quest.Id>` via `RawRow`).
   - `PlayerProgressService.cs` — Strictly read-only `IFramework.Update` tracker for equipped average iLvl (`IGameInventory`), duty unlock/clear flags (`UIState`), live questlog state & sequence (`QuestManager`), roulette progress summaries, and `SnapshotVersion` invalidation.
-  - `QuestNavigationService.cs` — User-triggered map flagging (`IGameGui.OpenMapWithMapLink` + chat link) and teleportation (Lifestream IPC with native `Telepo` fallback). Teleports to the nearest attuned Aetheryte in the target zone. Caches Lifestream availability and attuned Aetherytes.
-  - `AetheryteLocator.cs` — Pure `MapMarker`-to-world conversion and Aetheryte ordering by distance.
+  - `QuestNavigationService.cs` — User-triggered map flagging (`IGameGui.OpenMapWithMapLink` + chat link) and teleportation (Lifestream IPC with native `Telepo` fallback). Teleports to the nearest attuned Aetheryte in the target zone, or to a nearby one if the zone has none (`TerritoryType.Aetheryte`). Caches Lifestream availability and attuned Aetherytes.
+  - `AetheryteLocator.cs` — Pure `MapMarker`-to-world conversion, Aetheryte ordering by distance and the nearby-zone fallback.
   - `VisiBiSBridgeService.cs` — Bidirectional Dalamud IPC bridge with VisiBiS (cached 5s availability TTL).
   - `LearningIlvlService.cs` & `LearningIlvlCalculator.cs` — Polite 24h disk-cached (`<configDir>/cache/community_baseline_ilvl.json`) XIVGear/Balance baseline iLvl lookup + pure recommendation calculator.
   - `UpgradeReadinessSimulator.cs` — Pure 12-slot FFXIV average iLvl & VisiBiS upgrade-path simulator (2H weapons count twice; non-relics prioritized).

@@ -335,6 +335,29 @@ public sealed class VisiGateTests
         Assert.Empty(AetheryteLocator.OrderByDistance([], 0f, 0f));
     }
 
+    [Fact]
+    public void AetheryteLocator_FallsBackToAssignedAetheryteOnlyWhenZoneHasNone()
+    {
+        AetherytePoint near = new(1, "Near", 10f, 10f);
+        AetherytePoint far = new(2, "Far", 1000f, 10f);
+        AetherytePoint assigned = new(3, "Assigned", 500f, 0f);
+        AetherytePoint second = new(4, "Second", 400f, 0f);
+        AetherytePoint third = new(5, "Third", 0f, 0f);
+        var zones = new Dictionary<uint, List<AetherytePoint>> { [100] = [far, near], [200] = [third, second, assigned] };
+
+        var own = AetheryteLocator.FindForTarget(zones, 100, 0f, 0f, 3, 200);
+        Assert.Equal([near, far], own.Aetherytes);
+        Assert.False(own.OutsideZone);
+
+        // The target's own coordinates are from another map, so they must not affect the order
+        var fallback = AetheryteLocator.FindForTarget(zones, 300, 0f, 0f, 3, 200);
+        Assert.Equal([assigned, second, third], fallback.Aetherytes);
+        Assert.True(fallback.OutsideZone);
+
+        Assert.Empty(AetheryteLocator.FindForTarget(zones, 300, 0f, 0f, 0, 0).Aetherytes);
+        Assert.Empty(AetheryteLocator.FindForTarget(zones, 300, 0f, 0f, 99, 200).Aetherytes);
+    }
+
     [Theory]
     [InlineData(1024, 100, 0, 0f)]
     [InlineData(1224, 200, 0, 100f)]

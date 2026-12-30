@@ -1258,8 +1258,9 @@ public sealed class MainWindow : Window
         }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
         {
+            var nearby = location.AetherytesOutsideZone ? $"\n{location.ZoneName} has no Aetheryte, so this is a nearby one." : string.Empty;
             ImGui.SetTooltip(destination != null
-                ? $"Teleport to {destination.Name}{via} and flag {location.NpcName} ({location.FormattedCoordinates})."
+                ? $"Teleport to {destination.Name}{via} and flag {location.NpcName} ({location.FormattedCoordinates}).{nearby}"
                 : reason);
         }
 

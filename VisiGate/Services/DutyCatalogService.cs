@@ -1068,9 +1068,14 @@ public sealed class DutyCatalogService
             npcName = effectiveNpcId > 0 ? "Questgiver" : "Objective";
 
         var (mapX, mapY) = WorldToMapCoordinates(lvl.X, lvl.Z, map.Value.SizeFactor, map.Value.OffsetX, map.Value.OffsetY);
-        IReadOnlyList<AetherytePoint> aetherytesByDistance = zoneAetherytes.TryGetValue(territory.Value.RowId, out var inZone)
-            ? AetheryteLocator.OrderByDistance(inZone, lvl.X, lvl.Z)
-            : [];
+        var assignedAetheryte = territory.Value.Aetheryte;
+        var (aetherytesByDistance, aetherytesOutsideZone) = AetheryteLocator.FindForTarget(
+            zoneAetherytes,
+            territory.Value.RowId,
+            lvl.X,
+            lvl.Z,
+            assignedAetheryte.RowId,
+            assignedAetheryte.ValueNullable?.Territory.RowId ?? 0);
 
         return new QuestLocationInfo(
             NpcId: effectiveNpcId,
@@ -1081,7 +1086,8 @@ public sealed class DutyCatalogService
             WorldPosition: new Vector3(lvl.X, lvl.Y, lvl.Z),
             MapX: mapX,
             MapY: mapY,
-            AetherytesByDistance: aetherytesByDistance);
+            AetherytesByDistance: aetherytesByDistance,
+            AetherytesOutsideZone: aetherytesOutsideZone);
     }
 
     private static (float MapX, float MapY) WorldToMapCoordinates(
