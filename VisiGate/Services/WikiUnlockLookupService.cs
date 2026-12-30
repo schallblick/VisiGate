@@ -17,7 +17,7 @@ namespace VisiGate.Services;
 public sealed class WikiUnlockLookupService : IDisposable
 {
     private const string ApiEndpoint = "https://ffxiv.consolegameswiki.com/mediawiki/api.php";
-    private const int CacheSchemaVersion = 2;
+    private const int CacheSchemaVersion = 3;
     private static readonly TimeSpan PositiveCacheTtl = TimeSpan.FromDays(7);
     private static readonly TimeSpan NegativeCacheTtl = TimeSpan.FromHours(4);
     private const int BatchSize = 15;

@@ -124,8 +124,8 @@ public static partial class WikiUnlockParser
 
     private static string? ExtractInfoboxParam(string wikitext, string paramName)
     {
-        // Match "| req-quest = value" until end of line
-        var pattern = $@"^\s*\|\s*{Regex.Escape(paramName)}\s*=\s*(.*)$";
+        // Match "| req-quest = value" on a single line; an empty value must not run on into the next parameter
+        var pattern = $@"^[^\S\r\n]*\|[^\S\r\n]*{Regex.Escape(paramName)}[^\S\r\n]*=([^\r\n]*)";
         var match = Regex.Match(wikitext, pattern, RegexOptions.Multiline | RegexOptions.IgnoreCase);
         if (!match.Success)
             return null;

@@ -292,4 +292,29 @@ public sealed class VisiGateTests
         Assert.Equal(1020, rec.RecommendedLearningItemLevel);
         Assert.Contains("seasonal", rec.AdviceNote, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void WikiUnlockParser_EmptyReqQuestDoesNotCaptureNextLine(string newline)
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        var withoutOther = WikiUnlockParser.ParseDutyWikitext(
+            "The Wreath of Snakes (Extreme)",
+            string.Join(newline, "{{Duty infobox", "| req-quest = ", "| patch = 4.5", "}}"),
+            now);
+
+        Assert.Null(withoutOther.QuestName);
+        Assert.Null(withoutOther.UnlockRequirementText);
+        Assert.False(withoutOther.HasUsefulData);
+
+        var withOther = WikiUnlockParser.ParseDutyWikitext(
+            "AAC Cruiserweight M1 (Savage)",
+            string.Join(newline, "{{Duty infobox", "| req-quest =", "| req-other = Talk to [[Gabbro]] after completing {{i|The Lone Wolf}}", "| patch = 7.2", "}}"),
+            now);
+
+        Assert.Equal("The Lone Wolf", withOther.QuestName);
+        Assert.Equal("Talk to Gabbro after completing The Lone Wolf", withOther.UnlockRequirementText);
+    }
 }
