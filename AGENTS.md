@@ -1,29 +1,80 @@
 # VisiGate — Project Agent Guidelines
 
-## Local Testing & Release Workflow
-- **Active development branch:** Work on the `testing` branch unless explicitly asked otherwise. `main` is the stable release branch.
-- **After every code change:** Run `.\scripts\stage-testing.ps1` before finishing. This runs the full `VisiGate.Tests` suite (`Release|x64`), builds `Release|x64`, and refreshes `./visigate.testing/` (`./visigate.testing/VisiGate.dll` is loaded directly in Dalamud via Dev Plugin Locations).
-- **Release promotion:** Only run `.\scripts\promote-release.ps1` (or merge `testing` → `main`, commit, tag `v*`, or push) after the user explicitly confirms in-game testing passed and approves the release/git action.
+> **Branch note for agents:** `AGENTS.md` and `HANDOFF.md` are maintained on the **`testing`** branch (the active development branch). Always read and update both files on `testing` — `main` only receives them when `testing` is promoted for a release.
+
+## Architecture
+VisiGate is a standalone **FFXIV Dalamud API 15 / .NET 10** (`net10.0-windows`, `x64`, `Dalamud.NET.Sdk/15.0.0`) plugin with an optional IPC companion link to **VisiBiS**.
+
+### Repository Layout
+- `VisiGate/Plugin.cs` — `IDalamudPlugin` entrypoint; registers `/visigate` and `/gate` commands, `WindowSystem`, IPC handlers, and service lifecycles/disposal.
+- `VisiGate/Configuration.cs` — Persisted `IPluginConfiguration` (`DefaultExpansionFilter`, `ShowClearedDuties`, `ChecklistMissingOnlyByDefault`, `EnableOnlineLearningIlvlHints`, `EnableWikiUnlockLookups`, `DismissVisiBiSNotice`).
+- `VisiGate/Models/DutyModels.cs` — Immutable records & enums (`DutyCatalogEntry`, `QuestChainStep`, `ActiveQuestObjectiveInfo`, `WikiUnlockInfo`, `EvaluatedQuestStep`, `EvaluatedDuty`, `RouletteProgressSummary`, `LearningItemLevelRecommendation`, `VisiBiSUpgradeSnapshot`, `UpgradePathSimulation`).
+- `VisiGate/Services/`
+  - `DutyCatalogService.cs` — Background Lumina indexer for PvE duties (`ContentFinderCondition`, `InstanceContent`), unlock quests (`Quest.InstanceContentUnlock` + scored `Quest.QuestParams`), `CustomTalk` unlock NPCs (`ENpcBase` + `ENpcResident` + `Level`), tier/counterpart inheritance, name-to-quest-chain resolution, and lazy per-quest live objective/TODO lookup (`quest/<folder>/<Quest.Id>` via `RawRow`).
+  - `PlayerProgressService.cs` — Strictly read-only `IFramework.Update` tracker for equipped average iLvl (`IGameInventory`), duty unlock/clear flags (`UIState`), live questlog state & sequence (`QuestManager`), roulette progress summaries, and `SnapshotVersion` invalidation.
+  - `QuestNavigationService.cs` — User-triggered map flagging (`IGameGui.OpenMapWithMapLink` + chat link) and teleportation (Lifestream IPC with native `Telepo` fallback). Caches Lifestream availability and attuned Aetherytes.
+  - `VisiBiSBridgeService.cs` — Bidirectional Dalamud IPC bridge with VisiBiS (cached 5s availability TTL).
+  - `LearningIlvlService.cs` & `LearningIlvlCalculator.cs` — Polite 24h disk-cached (`<configDir>/cache/community_baseline_ilvl.json`) XIVGear/Balance baseline iLvl lookup + pure recommendation calculator.
+  - `UpgradeReadinessSimulator.cs` — Pure 12-slot FFXIV average iLvl & VisiBiS upgrade-path simulator (2H weapons count twice; non-relics prioritized).
+  - `WikiUnlockLookupService.cs` & `WikiUnlockParser.cs` — Polite, batched, disk-cached (`<configDir>/cache/wiki_unlock_cache.json`) ConsoleGamesWiki MediaWiki API client + pure wikitext infobox parser.
+- `VisiGate/Windows/`
+  - `MainWindow.cs` — Two-tab ImGui window (*Roulette & Endgame Checklist* and *High-End Readiness & Learning iLvl*) with unlock guide drawer, live questlog banner, `ImGuiListClipper` tables, and memoized filter/sort caches.
+  - `ConfigWindow.cs` — Settings, wiki cache controls, and VisiBiS/Lifestream integration status.
+- `VisiGate.Tests/` — xUnit project (`VisiGate.Tests.csproj`) that compiles pure models/calculators/parsers directly via `<Compile Include>` (`DutyModels.cs`, `UpgradeReadinessSimulator.cs`, `LearningIlvlCalculator.cs`, `WikiUnlockParser.cs`) so tests run with zero Dalamud/FFXIV runtime dependency.
+- `scripts/` — `stage-testing.ps1` and `promote-release.ps1` for local testing and release staging.
+- `.github/workflows/` — `ci.yml` (test + cloud Dalamud API 15 build on `main`/`testing`) and `release.yml` (test + package + GitHub Release with `latest.zip` and `VisiGate.json` on `v*` tags).
+
+### Data Flow
+1. `DutyCatalogService.EnsureIndexedAsync()` builds the offline Lumina duty/quest/NPC catalog on a background thread.
+2. `PlayerProgressService` triggers a batched `WikiUnlockLookupService.EnsureBatchLookupAsync(...)` for duties lacking a direct Lumina quest chain; resolved wiki quest names are cross-linked back into Lumina via `DutyCatalogService.TryResolveQuestChainByName(...)` so they also get live `QuestManager` questlog checks and Teleport/Flag.
+3. On framework updates (throttled when `MainWindow` is closed), `PlayerProgressService` snapshots live player progress and increments `SnapshotVersion`.
+4. `MainWindow.Draw()` reads memoized filtered/sorted lists keyed on `SnapshotVersion` + UI filter state and renders visible rows via `ImGuiListClipper`.
+
+## Build, Test & Release Commands
+Prerequisites: .NET 10 SDK and local Dalamud dev hooks at `%APPDATA%\XIVLauncher\addon\Hooks\dev\` (or set `DALAMUD_HOME` in CI).
+
+```powershell
+# Run pure unit tests (no FFXIV/Dalamud runtime required)
+dotnet test VisiGate.Tests/VisiGate.Tests.csproj -c Release -p:Platform=x64
+
+# Build plugin only (Release|x64)
+dotnet build VisiGate/VisiGate.csproj -c Release -p:Platform=x64
+
+# Standard post-change check: run full tests, build Release|x64, and refresh ./visigate.testing/
+.\scripts\stage-testing.ps1
+
+# Stage verified release bundle + latest.zip into ./release/ (no git changes)
+.\scripts\promote-release.ps1
+
+# Merge testing -> main and tag after explicit user confirmation
+.\scripts\promote-release.ps1 -MergeToMain -TagVersion "1.0.1"
+```
+
+### Local Testing & GitHub Release Workflow
+- **Active development branch:** Work on `testing` unless explicitly asked otherwise. `main` is the stable release branch.
+- **After every code change:** Run `.\scripts\stage-testing.ps1` before finishing. Dalamud loads `./visigate.testing/VisiGate.dll` directly via Dev Plugin Locations (note: Dalamud API 15 requires selecting the `.dll` file, not the folder).
+- **Release promotion:** Only run `.\scripts\promote-release.ps1`, merge `testing` → `main`, commit, tag `v*`, or push after explicit user confirmation.
 - **GitHub & Dalamud Repository:**
   - Source repo: `https://github.com/schallblick/VisiGate`
   - Shared Dalamud Custom Plugin Repository: `https://raw.githubusercontent.com/schallblick/DalamudPlugins/main/pluginmaster.json`
-  - Version tags (`v1.x.y` for Stable, `v1.x.y-testing.N` for Testing pre-releases) trigger `.github/workflows/release.yml`, which attaches `latest.zip` and `VisiGate.json` to the GitHub Release for `schallblick/DalamudPlugins` to ingest.
-- **Gitignored staging folders:** Never commit `./visigate.testing/` or `./release/`.
+  - Pushing tags (`v1.x.y` for Stable, `v1.x.y-testing.N` for Testing pre-releases) triggers `.github/workflows/release.yml`, which attaches `latest.zip` and `VisiGate.json` to the GitHub Release for `schallblick/DalamudPlugins` to ingest.
 
-## Key Commands
-```powershell
-# Run full unit tests, build Release|x64, and update ./visigate.testing/ for Dalamud
-.\scripts\stage-testing.ps1
+## Conventions
+- **Code style:** C# 14 / file-scoped namespaces, `Nullable` enabled, `ImplicitUsings` enabled, `sealed` classes/records, immutable records for models, `ImRaii` for ImGui scopes, and `[GeneratedRegex]` partial classes for parsing.
+- **Testability:** Keep pure logic (calculators, simulators, wikitext/JSON parsers, models) free of Dalamud/FFXIVClientStructs references and include them in `VisiGate.Tests/VisiGate.Tests.csproj`.
+- **Commits:** Conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `perf:`, `refactor:`).
+- **Gitignored folders:** Never commit `./visigate.testing/`, `./release/`, `bin/`, `obj/`, or `dist/`.
 
-# Re-verify tests + build and stage clean release bundle + latest.zip into ./release/
-.\scripts\promote-release.ps1
-```
-
-## Performance & Plugin Conventions
-- Target **Dalamud API 15 / .NET 10 (`Dalamud.NET.Sdk/15.0.0`)**; keep all network I/O, disk cache reads, and Lumina indexing off the main framework thread and strictly read-only (teleport, map pin, and wiki browser actions must only trigger on explicit user click).
-- **Optimize from the get-go — zero per-frame hot-path waste:**
-  - Never invoke Dalamud IPC (`VisiBiS`, `Lifestream`), scan `IAetheryteList`, or run LINQ filtering/sorting/allocations inside `Draw()` every frame.
-  - Cache IPC availability and attuned Aetherytes with a TTL (~5s) + login/logout/territory invalidation; memoize filtered/sorted duty tables keyed on `PlayerProgressService.SnapshotVersion` and filter state; use `ImGuiListClipper` for duty tables.
-  - Throttle background `IFramework.Update` work when `MainWindow` is closed (`SetMainWindowOpen`), refreshing briskly only while open.
-- **IPC compatibility:** Preserve backwards-compatible Dalamud IPC providers (`VisiGate.ApiVersion`, `VisiGate.OpenMainWindow`, `VisiGate.GetReadinessHeadline`) and companion **VisiBiS** subscribers (`VisiBiS.ApiVersion`, `VisiBiS.GetUpgradeSimulationJson`, `VisiBiS.OpenMainWindow`).
-- **FFXIV 8.0 (*Evercold*) future-proofing:** Keep dynamic level-cap detection (`>= 50 && % 10 == 0` / per-expansion max), structural-first `ClassifyDuty` (`ContentType`, `ContentUICategory`, `AllianceRoulette`, `ContentMemberType`, `HighEndDuty`), unbounded `0x0B` `CustomTalk` EventHandler prefix, 3–4 digit iLvl (`500–2000`) baseline parsing with seasonal/prog wording, and ConsoleGamesWiki 7d positive / 4h negative TTL + duty-count patch invalidation intact.
+## Constraints
+- **Strictly read-only automation:** All network I/O, disk cache reads, and Lumina indexing must run off the framework thread. Teleportation, map flagging, and opening wiki URLs must only execute on explicit user click.
+- **Zero per-frame hot-path waste in `Draw()`:**
+  - Never invoke Dalamud IPC (`VisiBiS`, `Lifestream`), iterate `IAetheryteList`, or run LINQ filtering/sorting/allocations every frame.
+  - Keep 5s `Stopwatch` TTL caches on IPC availability and attuned Aetherytes (with login/logout/territory invalidation), memoize filtered duty tables on `SnapshotVersion` + filter state, use `ImGuiListClipper`, and throttle `PlayerProgressService` when `MainWindow` is closed (`SetMainWindowOpen`).
+- **IPC compatibility:** Preserve backwards-compatible Dalamud IPC providers (`VisiGate.ApiVersion`, `VisiGate.OpenMainWindow`, `VisiGate.GetReadinessHeadline`) and VisiBiS subscribers (`VisiBiS.ApiVersion`, `VisiBiS.GetUpgradeSimulationJson`, `VisiBiS.OpenMainWindow`), plus Lifestream subscribers (`Lifestream.IsBusy`, `Lifestream.Teleport`).
+- **FFXIV 8.0 (*Evercold*) future-proofing invariants:**
+  - Dynamic level-cap detection (`DutyCatalogService.IsExpansionLevelCap`: `>= 50 && % 10 == 0` or per-expansion max required level).
+  - Structural-first `ClassifyDuty` (`ContentType`, `ContentUICategory`, `AllianceRoulette`, `ContentMemberType`, `InstanceContentType`, `HighEndDuty`) before English name fallbacks.
+  - Unbounded `CustomTalk` EventHandler prefix `(rowId >> 16) == 0x0B` (no hardcoded RowId ceiling) + future script prefixes (`ID_CHAOTIC_`, `ID_ULTIMATE_`, `ID_CRITERION_`).
+  - 3–4 digit iLvl (`500–2000`) baseline parsing and seasonal/prog gear wording in `LearningIlvlCalculator`.
+  - ConsoleGamesWiki 7-day positive / 4-hour negative TTL, `CacheSchemaVersion`, and duty-count patch invalidation in `WikiUnlockLookupService`.
+- **CI build compatibility:** Keep `VisiGate.csproj` compatible with `DALAMUD_HOME` (set in `.github/workflows/ci.yml` and `release.yml` via `kamori.goats.dev` Dalamud release archive).
