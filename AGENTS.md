@@ -1,6 +1,6 @@
 # VisiGate — Project Agent Guidelines
 
-> **Branch note for agents:** `AGENTS.md` and `HANDOFF.md` are maintained on the **`testing`** branch (the active development branch). Always read and update both files on `testing` — `main` only receives them when `testing` is promoted for a release.
+> **Branch notice for agents:** The authoritative, up-to-date `AGENTS.md` and `HANDOFF.md` live on the **`testing`** branch (`origin/testing`). Always switch to and pull `testing` before starting work—`main` only holds promoted releases and may lag behind.
 
 ## Architecture
 VisiGate is a standalone **FFXIV Dalamud API 15 / .NET 10** (`net10.0-windows`, `x64`, `Dalamud.NET.Sdk/15.0.0`) plugin with an optional IPC companion link to **VisiBiS**.

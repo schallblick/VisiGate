@@ -1,6 +1,6 @@
 # VisiGate — Handoff
 
-> **Branch note for agents:** `AGENTS.md` and `HANDOFF.md` live on and are maintained on the **`testing`** branch (active development branch), not `main` (until promoted). Check out `testing` to read or update the latest versions.
+> **Branch notice for agents:** The authoritative, up-to-date `AGENTS.md` and `HANDOFF.md` live on the **`testing`** branch (`origin/testing`). Always switch to and pull `testing` before starting work—`main` only holds promoted releases and may lag behind.
 
 *Verified directly against the codebase at commit `c093531` (branch `testing`, synced with `main`, `origin/main`, `origin/testing`, tag `v1.0.0`).*
 
