@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Plugin;
@@ -88,8 +89,12 @@ public sealed class QuestNavigationService : IDisposable
         return cachedLifestreamAvailable;
     }
 
-    public bool CanTeleportTo(QuestLocationInfo? location, out string reason)
+    /// <summary>
+    /// Checks whether teleporting is possible and returns the nearest attuned Aetheryte in the zone.
+    /// </summary>
+    public bool CanTeleportTo(QuestLocationInfo? location, [NotNullWhen(true)] out AetherytePoint? destination, out string reason)
     {
+        destination = null;
         reason = string.Empty;
         if (!clientState.IsLoggedIn)
         {
@@ -97,7 +102,7 @@ public sealed class QuestNavigationService : IDisposable
             return false;
         }
 
-        if (location?.NearestAetheryteId == null)
+        if (location?.NearestAetheryte == null)
         {
             reason = "No direct Aetheryte in this zone — use Flag on Map.";
             return false;
@@ -114,13 +119,22 @@ public sealed class QuestNavigationService : IDisposable
             return false;
         }
 
-        if (!TryFindAttunedAetheryte(location.NearestAetheryteId.Value, out _, out _))
+        EnsureAetheryteCacheFresh();
+        // Indexed loop: runs per visible row in Draw(), and foreach over an interface allocates
+        for (var i = 0; i < location.AetherytesByDistance.Count; i++)
         {
-            reason = $"Aetheryte '{location.NearestAetheryteName ?? location.ZoneName}' is not attuned on this character.";
-            return false;
+            var aetheryte = location.AetherytesByDistance[i];
+            if (attunedAetheryteSubIndices.ContainsKey(aetheryte.Id))
+            {
+                destination = aetheryte;
+                return true;
+            }
         }
 
-        return true;
+        reason = location.AetherytesByDistance.Count == 1
+            ? $"Aetheryte '{location.NearestAetheryte.Name}' is not attuned on this character."
+            : $"No Aetheryte in {location.ZoneName} is attuned on this character (nearest: '{location.NearestAetheryte.Name}').";
+        return false;
     }
 
     public bool FlagQuestgiver(QuestLocationInfo location, string questName, out string feedback)
@@ -147,17 +161,14 @@ public sealed class QuestNavigationService : IDisposable
 
     public unsafe bool TeleportAndFlagQuestgiver(QuestLocationInfo location, string questName, out string feedback)
     {
-        if (!CanTeleportTo(location, out var reason))
+        if (!CanTeleportTo(location, out var destination, out var reason))
         {
             feedback = reason;
             return false;
         }
 
-        if (!TryFindAttunedAetheryte(location.NearestAetheryteId!.Value, out var aethId, out var subIndex))
-        {
-            feedback = "Nearest Aetheryte is not attuned.";
-            return false;
-        }
+        var aethId = destination.Id;
+        var subIndex = attunedAetheryteSubIndices[aethId];
 
         try
         {
@@ -182,13 +193,13 @@ public sealed class QuestNavigationService : IDisposable
             {
                 var via = usedLifestream ? " via Lifestream" : string.Empty;
                 var msg = new SeStringBuilder()
-                    .AddText($"[VisiGate] Teleporting{via} to {location.NearestAetheryteName ?? location.ZoneName} for '{questName}' ({location.NpcName} at ")
+                    .AddText($"[VisiGate] Teleporting{via} to {destination.Name} for '{questName}' ({location.NpcName} at ")
                     .Append(SeString.CreateMapLink(location.TerritoryId, location.MapId, location.MapX, location.MapY))
                     .AddText(")")
                     .BuiltString;
                 chatGui.Print(msg);
 
-                feedback = $"Teleporting{via} to {location.NearestAetheryteName ?? location.ZoneName} and flagging {location.NpcName}.";
+                feedback = $"Teleporting{via} to {destination.Name} and flagging {location.NpcName}.";
                 return true;
             }
 
@@ -217,21 +228,6 @@ public sealed class QuestNavigationService : IDisposable
             cachedLifestreamAvailable = false;
             return false;
         }
-    }
-
-    private bool TryFindAttunedAetheryte(uint targetId, out uint aetheryteId, out byte subIndex)
-    {
-        EnsureAetheryteCacheFresh();
-
-        if (attunedAetheryteSubIndices.TryGetValue(targetId, out subIndex))
-        {
-            aetheryteId = targetId;
-            return true;
-        }
-
-        aetheryteId = 0;
-        subIndex = 0;
-        return false;
     }
 
     private void EnsureAetheryteCacheFresh()

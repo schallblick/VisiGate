@@ -19,6 +19,7 @@
     <Compile Include="..\VisiGate\Models\DutyModels.cs" Link="Models\DutyModels.cs" />
     <Compile Include="..\VisiGate\Services\UpgradeReadinessSimulator.cs" Link="Services\UpgradeReadinessSimulator.cs" />
     <Compile Include="..\VisiGate\Services\LearningIlvlCalculator.cs" Link="Services\LearningIlvlCalculator.cs" />
+    <Compile Include="..\VisiGate\Services\AetheryteLocator.cs" Link="Services\AetheryteLocator.cs" />
     <Compile Include="..\VisiGate\Services\WikiUnlockParser.cs" Link="Services\WikiUnlockParser.cs" />
   </ItemGroup>
 </Project>

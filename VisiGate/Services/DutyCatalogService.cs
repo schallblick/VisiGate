@@ -28,7 +28,7 @@ public sealed class DutyCatalogService
     private List<(uint Id, string Name)> expansions = [];
     private Dictionary<uint, DutyCatalogEntry> dutyByInstanceId = [];
     private Dictionary<string, uint> questNameToId = new(StringComparer.OrdinalIgnoreCase);
-    private Dictionary<uint, (uint Id, string Name)> territoryAetherytes = [];
+    private Dictionary<uint, List<AetherytePoint>> aetherytesByTerritory = [];
 
     private readonly ConcurrentDictionary<uint, IReadOnlyList<QuestChainStep>> resolvedQuestChainsById = new();
     private readonly ConcurrentDictionary<uint, QuestObjectiveData?> questObjectiveCache = new();
@@ -100,7 +100,7 @@ public sealed class DutyCatalogService
             if (questSheet == null)
                 return [];
 
-            return BuildQuestChain(id, questSheet, enpcResidents, territoryAetherytes);
+            return BuildQuestChain(id, questSheet, enpcResidents, aetherytesByTerritory);
         });
     }
 
@@ -201,7 +201,7 @@ public sealed class DutyCatalogService
                 textIndex++;
 
                 var location = firstLevel.HasValue
-                    ? ResolveLevelLocation(firstLevel.Value, 0, q.PlaceName.ValueNullable?.Name.ExtractText(), enpcResidents, territoryAetherytes)
+                    ? ResolveLevelLocation(firstLevel.Value, 0, q.PlaceName.ValueNullable?.Name.ExtractText(), enpcResidents, aetherytesByTerritory)
                     : null;
 
                 steps.Add(new QuestTodoStep(tp.ToDoCompleteSeq, text, location));
@@ -266,18 +266,28 @@ public sealed class DutyCatalogService
         if (cfcSheet == null || instanceSheet == null || questSheet == null)
             return;
 
-        // 1. Index main Aetherytes by TerritoryId
-        var territoryAetheryte = new Dictionary<uint, (uint Id, string Name)>();
+        // 1. Index main Aetherytes by TerritoryId, with world positions from their map markers
+        var zoneAetherytes = new Dictionary<uint, List<AetherytePoint>>();
         if (aetherytes != null)
         {
+            var mapMarkers = dataManager.GetSubrowExcelSheet<MapMarker>();
             foreach (var aeth in aetherytes)
             {
                 if (!aeth.IsAetheryte || aeth.Territory.RowId == 0)
                     continue;
 
                 var placeName = aeth.PlaceName.ValueNullable?.Name.ExtractText();
-                if (!string.IsNullOrWhiteSpace(placeName))
-                    territoryAetheryte.TryAdd(aeth.Territory.RowId, (aeth.RowId, placeName));
+                if (string.IsNullOrWhiteSpace(placeName))
+                    continue;
+
+                if (!zoneAetherytes.TryGetValue(aeth.Territory.RowId, out var inZone))
+                {
+                    inZone = [];
+                    zoneAetherytes[aeth.Territory.RowId] = inZone;
+                }
+
+                var position = FindAetherytePosition(aeth, mapMarkers);
+                inZone.Add(new AetherytePoint(aeth.RowId, placeName, position?.X, position?.Z));
             }
         }
 
@@ -418,7 +428,7 @@ public sealed class DutyCatalogService
             enpcBaseSheet,
             enpcResidents,
             levelSheet,
-            territoryAetheryte,
+            zoneAetherytes,
             cfcByInstanceId,
             cfcToInstanceId);
 
@@ -442,7 +452,7 @@ public sealed class DutyCatalogService
         {
             if (questChainCache.TryGetValue(qId, out var cached))
                 return cached;
-            var built = BuildQuestChain(qId, questSheet, enpcResidents, territoryAetheryte);
+            var built = BuildQuestChain(qId, questSheet, enpcResidents, zoneAetherytes);
             questChainCache[qId] = built;
             return built;
         }
@@ -586,7 +596,7 @@ public sealed class DutyCatalogService
 
         dutyByInstanceId = duties.ToDictionary(d => d.InstanceContentId);
         questNameToId = nameCandidates.ToDictionary(kv => kv.Key, kv => kv.Value.QuestId, StringComparer.OrdinalIgnoreCase);
-        territoryAetherytes = territoryAetheryte;
+        aetherytesByTerritory = zoneAetherytes;
 
         expansions = duties
             .Select(d => (d.ExpansionId, d.ExpansionName))
@@ -602,6 +612,27 @@ public sealed class DutyCatalogService
             expansions.Count,
             withQuest,
             withNpc);
+    }
+
+    private static (float X, float Z)? FindAetherytePosition(Aetheryte aetheryte, SubrowExcelSheet<MapMarker>? mapMarkers)
+    {
+        const byte aetheryteMarkerType = 3;
+
+        var map = aetheryte.Territory.ValueNullable?.Map.ValueNullable;
+        if (mapMarkers == null || !map.HasValue || !mapMarkers.TryGetRow(map.Value.MapMarkerRange, out var markers))
+            return null;
+
+        foreach (var marker in markers)
+        {
+            if (marker.DataType != aetheryteMarkerType || marker.DataKey.RowId != aetheryte.RowId)
+                continue;
+
+            return (
+                AetheryteLocator.MarkerToWorld(marker.X, map.Value.SizeFactor, map.Value.OffsetX),
+                AetheryteLocator.MarkerToWorld(marker.Y, map.Value.SizeFactor, map.Value.OffsetY));
+        }
+
+        return null;
     }
 
     private static bool TryFindTierAnchor(
@@ -675,7 +706,7 @@ public sealed class DutyCatalogService
         ExcelSheet<ENpcBase>? enpcBaseSheet,
         ExcelSheet<ENpcResident>? enpcResidents,
         ExcelSheet<Level>? levelSheet,
-        Dictionary<uint, (uint Id, string Name)> territoryAetheryte,
+        Dictionary<uint, List<AetherytePoint>> zoneAetherytes,
         Dictionary<uint, ContentFinderCondition> cfcByInstanceId,
         Dictionary<uint, uint> cfcToInstanceId)
     {
@@ -783,7 +814,7 @@ public sealed class DutyCatalogService
             if (!npcToCustomTalks.TryGetValue(npcId, out var ctList) || !resolvedNpcs.Add(npcId))
                 continue;
 
-            var npcLoc = ResolveLevelLocation(lvl, npcId, null, enpcResidents, territoryAetheryte);
+            var npcLoc = ResolveLevelLocation(lvl, npcId, null, enpcResidents, zoneAetherytes);
             if (npcLoc != null)
             {
                 foreach (var ctId in ctList)
@@ -947,7 +978,7 @@ public sealed class DutyCatalogService
         uint finalQuestId,
         ExcelSheet<Quest> questSheet,
         ExcelSheet<ENpcResident>? enpcResidents,
-        Dictionary<uint, (uint Id, string Name)> territoryAetheryte)
+        Dictionary<uint, List<AetherytePoint>> zoneAetherytes)
     {
         var reversed = new List<QuestChainStep>();
         var visited = new HashSet<uint>();
@@ -964,7 +995,7 @@ public sealed class DutyCatalogService
 
             var isMsq = q.EventIconType.RowId == 3;
             var reqLevel = q.ClassJobLevel.Count > 0 ? q.ClassJobLevel[0] : (ushort)0;
-            var location = ResolveQuestIssuerLocation(q, enpcResidents, territoryAetheryte);
+            var location = ResolveQuestIssuerLocation(q, enpcResidents, zoneAetherytes);
 
             reversed.Add(new QuestChainStep(
                 QuestId: q.RowId,
@@ -996,7 +1027,7 @@ public sealed class DutyCatalogService
     private static QuestLocationInfo? ResolveQuestIssuerLocation(
         Quest quest,
         ExcelSheet<ENpcResident>? enpcResidents,
-        Dictionary<uint, (uint Id, string Name)> territoryAetheryte)
+        Dictionary<uint, List<AetherytePoint>> zoneAetherytes)
     {
         var lvl = quest.IssuerLocation.ValueNullable;
         if (!lvl.HasValue || lvl.Value.Territory.RowId == 0)
@@ -1007,7 +1038,7 @@ public sealed class DutyCatalogService
             quest.IssuerStart.RowId,
             quest.PlaceName.ValueNullable?.Name.ExtractText(),
             enpcResidents,
-            territoryAetheryte);
+            zoneAetherytes);
     }
 
     private static QuestLocationInfo? ResolveLevelLocation(
@@ -1015,7 +1046,7 @@ public sealed class DutyCatalogService
         uint npcId,
         string? fallbackZoneName,
         ExcelSheet<ENpcResident>? enpcResidents,
-        Dictionary<uint, (uint Id, string Name)> territoryAetheryte)
+        Dictionary<uint, List<AetherytePoint>> zoneAetherytes)
     {
         if (lvl.Territory.RowId == 0)
             return null;
@@ -1037,7 +1068,9 @@ public sealed class DutyCatalogService
             npcName = effectiveNpcId > 0 ? "Questgiver" : "Objective";
 
         var (mapX, mapY) = WorldToMapCoordinates(lvl.X, lvl.Z, map.Value.SizeFactor, map.Value.OffsetX, map.Value.OffsetY);
-        territoryAetheryte.TryGetValue(territory.Value.RowId, out var aeth);
+        IReadOnlyList<AetherytePoint> aetherytesByDistance = zoneAetherytes.TryGetValue(territory.Value.RowId, out var inZone)
+            ? AetheryteLocator.OrderByDistance(inZone, lvl.X, lvl.Z)
+            : [];
 
         return new QuestLocationInfo(
             NpcId: effectiveNpcId,
@@ -1048,8 +1081,7 @@ public sealed class DutyCatalogService
             WorldPosition: new Vector3(lvl.X, lvl.Y, lvl.Z),
             MapX: mapX,
             MapY: mapY,
-            NearestAetheryteId: aeth.Id > 0 ? aeth.Id : null,
-            NearestAetheryteName: string.IsNullOrWhiteSpace(aeth.Name) ? null : aeth.Name);
+            AetherytesByDistance: aetherytesByDistance);
     }
 
     private static (float MapX, float MapY) WorldToMapCoordinates(

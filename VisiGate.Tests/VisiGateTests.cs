@@ -217,9 +217,9 @@ public sealed class VisiGateTests
     [Fact]
     public void EvaluatedDuty_NavigationTargetPrefersActiveQuestObjectiveOverIssuerAndUnlockNpc()
     {
-        var issuerLoc = new QuestLocationInfo(1, "Yaana", "Solution Nine", 1186, 859, default, 10.0f, 10.0f, 217, "Solution Nine");
-        var objectiveLoc = new QuestLocationInfo(2, "Arcadion Attendant", "Solution Nine", 1186, 859, default, 20.5f, 15.2f, 217, "Solution Nine");
-        var npcLoc = new QuestLocationInfo(3, "Gabbro", "Solution Nine", 1186, 859, default, 22.3f, 17.1f, 217, "Solution Nine");
+        var issuerLoc = new QuestLocationInfo(1, "Yaana", "Solution Nine", 1186, 859, default, 10.0f, 10.0f, [new(217, "Solution Nine", null, null)]);
+        var objectiveLoc = new QuestLocationInfo(2, "Arcadion Attendant", "Solution Nine", 1186, 859, default, 20.5f, 15.2f, [new(217, "Solution Nine", null, null)]);
+        var npcLoc = new QuestLocationInfo(3, "Gabbro", "Solution Nine", 1186, 859, default, 22.3f, 17.1f, [new(217, "Solution Nine", null, null)]);
 
         var step = new QuestChainStep(70826, "The Dancing King", 100, false, issuerLoc);
         var activeStep = new EvaluatedQuestStep(step, QuestStepState.Accepted, CurrentSequence: 255, ActiveObjectiveText: "Speak with Yaana.", ActiveObjectiveLocation: objectiveLoc);
@@ -317,4 +317,29 @@ public sealed class VisiGateTests
         Assert.Equal("The Lone Wolf", withOther.QuestName);
         Assert.Equal("Talk to Gabbro after completing The Lone Wolf", withOther.UnlockRequirementText);
     }
+
+    [Fact]
+    public void AetheryteLocator_OrdersByDistanceWithUnknownPositionsLast()
+    {
+        AetherytePoint far = new(1, "Far", 1000f, 0f);
+        AetherytePoint near = new(2, "Near", 40f, 30f);
+        AetherytePoint unknownA = new(3, "Unknown A", null, null);
+        AetherytePoint unknownB = new(4, "Unknown B", null, null);
+
+        Assert.Equal([near, far, unknownA, unknownB], AetheryteLocator.OrderByDistance([unknownA, far, unknownB, near], 0f, 0f));
+        Assert.Equal([far, near], AetheryteLocator.OrderByDistance([near, far], 990f, 0f));
+
+        // Without any positions the original order is kept
+        Assert.Equal([unknownB, unknownA], AetheryteLocator.OrderByDistance([unknownB, unknownA], 0f, 0f));
+        Assert.Equal([far], AetheryteLocator.OrderByDistance([far], 0f, 0f));
+        Assert.Empty(AetheryteLocator.OrderByDistance([], 0f, 0f));
+    }
+
+    [Theory]
+    [InlineData(1024, 100, 0, 0f)]
+    [InlineData(1224, 200, 0, 100f)]
+    [InlineData(824, 100, 50, -250f)]
+    [InlineData(1124, 0, 0, 100f)]
+    public void AetheryteLocator_ConvertsMarkerToWorld(short marker, ushort sizeFactor, short offset, float expected) =>
+        Assert.Equal(expected, AetheryteLocator.MarkerToWorld(marker, sizeFactor, offset), 3);
 }

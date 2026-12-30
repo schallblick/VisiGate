@@ -1244,7 +1244,7 @@ public sealed class MainWindow : Window
     private void DrawQuestNavButtons(QuestLocationInfo location, string questName, string idSuffix, bool compact)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        var canTp = navigationService.CanTeleportTo(location, out var reason);
+        var canTp = navigationService.CanTeleportTo(location, out var destination, out var reason);
         var via = navigationService.IsLifestreamAvailable() ? " (via Lifestream)" : " (standalone)";
 
         using (ImRaii.Disabled(!canTp))
@@ -1258,8 +1258,8 @@ public sealed class MainWindow : Window
         }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
         {
-            ImGui.SetTooltip(canTp
-                ? $"Teleport to {location.NearestAetheryteName ?? location.ZoneName}{via} and flag {location.NpcName} ({location.FormattedCoordinates})."
+            ImGui.SetTooltip(destination != null
+                ? $"Teleport to {destination.Name}{via} and flag {location.NpcName} ({location.FormattedCoordinates})."
                 : reason);
         }
 

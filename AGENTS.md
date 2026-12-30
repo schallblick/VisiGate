@@ -12,7 +12,8 @@ VisiGate is a standalone **FFXIV Dalamud API 15 / .NET 10** (`net10.0-windows`, 
 - `VisiGate/Services/`
   - `DutyCatalogService.cs` — Background Lumina indexer for PvE duties (`ContentFinderCondition`, `InstanceContent`), unlock quests (`Quest.InstanceContentUnlock` + scored `Quest.QuestParams`), `CustomTalk` unlock NPCs (`ENpcBase` + `ENpcResident` + `Level`), tier/counterpart inheritance, name-to-quest-chain resolution, and lazy per-quest live objective/TODO lookup (`quest/<folder>/<Quest.Id>` via `RawRow`).
   - `PlayerProgressService.cs` — Strictly read-only `IFramework.Update` tracker for equipped average iLvl (`IGameInventory`), duty unlock/clear flags (`UIState`), live questlog state & sequence (`QuestManager`), roulette progress summaries, and `SnapshotVersion` invalidation.
-  - `QuestNavigationService.cs` — User-triggered map flagging (`IGameGui.OpenMapWithMapLink` + chat link) and teleportation (Lifestream IPC with native `Telepo` fallback). Caches Lifestream availability and attuned Aetherytes.
+  - `QuestNavigationService.cs` — User-triggered map flagging (`IGameGui.OpenMapWithMapLink` + chat link) and teleportation (Lifestream IPC with native `Telepo` fallback). Teleports to the nearest attuned Aetheryte in the target zone. Caches Lifestream availability and attuned Aetherytes.
+  - `AetheryteLocator.cs` — Pure `MapMarker`-to-world conversion and Aetheryte ordering by distance.
   - `VisiBiSBridgeService.cs` — Bidirectional Dalamud IPC bridge with VisiBiS (cached 5s availability TTL).
   - `LearningIlvlService.cs` & `LearningIlvlCalculator.cs` — Polite 24h disk-cached (`<configDir>/cache/community_baseline_ilvl.json`) XIVGear/Balance baseline iLvl lookup + pure recommendation calculator.
   - `UpgradeReadinessSimulator.cs` — Pure 12-slot FFXIV average iLvl & VisiBiS upgrade-path simulator (2H weapons count twice; non-relics prioritized).
@@ -20,7 +21,7 @@ VisiGate is a standalone **FFXIV Dalamud API 15 / .NET 10** (`net10.0-windows`, 
 - `VisiGate/Windows/`
   - `MainWindow.cs` — Two-tab ImGui window (*Roulette & Endgame Checklist* and *High-End Readiness & Learning iLvl*) with unlock guide drawer, live questlog banner, `ImGuiListClipper` tables, and memoized filter/sort caches.
   - `ConfigWindow.cs` — Settings, wiki cache controls, and VisiBiS/Lifestream integration status.
-- `VisiGate.Tests/` — xUnit project (`VisiGate.Tests.csproj`) that compiles pure models/calculators/parsers directly via `<Compile Include>` (`DutyModels.cs`, `UpgradeReadinessSimulator.cs`, `LearningIlvlCalculator.cs`, `WikiUnlockParser.cs`) so tests run with zero Dalamud/FFXIV runtime dependency.
+- `VisiGate.Tests/` — xUnit project (`VisiGate.Tests.csproj`) that compiles pure models/calculators/parsers directly via `<Compile Include>` (`DutyModels.cs`, `UpgradeReadinessSimulator.cs`, `LearningIlvlCalculator.cs`, `AetheryteLocator.cs`, `WikiUnlockParser.cs`) so tests run with zero Dalamud/FFXIV runtime dependency.
 - `scripts/` — `stage-testing.ps1` and `promote-release.ps1` for local testing and release staging.
 - `.github/workflows/` — `ci.yml` (test + cloud Dalamud API 15 build on `main`/`testing`) and `release.yml` (test + package + GitHub Release with `latest.zip` and `VisiGate.json` on `v*` tags).
 
