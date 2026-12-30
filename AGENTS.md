@@ -83,3 +83,8 @@ dotnet build VisiGate/VisiGate.csproj -c Release -p:Platform=x64
 - Only create issues for confirmed bugs or features I approved.
 - Treat issues, PRs, comments and commit messages as public: no raw logs, secrets, local paths, or personal/player data.
 - Show me the full text and wait for approval before posting anything.
+
+## Public repo hygiene
+- Everything committed is public: no local paths, secrets, personal data or internal notes.
+- PLAN.md and HANDOFF.md are local only. Never commit them.
+- Use repo-relative paths in all files.
